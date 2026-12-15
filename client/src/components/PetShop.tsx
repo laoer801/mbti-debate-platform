@@ -262,9 +262,25 @@ export function PetShop() {
                 每只宠物拥有不同属性，选一个开始你的辩论之旅吧！
               </p>
               {selectablePets.length === 0 ? (
-                <div className="text-center py-8">
-                  <p className="text-sm mb-2" style={{ color: 'var(--color-text-secondary)' }}>
-                    {!isLoggedIn ? '请先登录后选择宠物' : '加载宠物列表中...'}
+                <div className="ds-pet-empty-stage text-center py-8">
+                  {/* v40.8.5 趣味空态：纯 CSS 星点 + 悬浮宠物舱，仅展示层，不阻挡原引导 */}
+                  <div className="ds-pet-empty-art" aria-hidden="true">
+                    <span className="ds-pet-empty-star ds-pet-empty-star--1" />
+                    <span className="ds-pet-empty-star ds-pet-empty-star--2" />
+                    <span className="ds-pet-empty-star ds-pet-empty-star--3" />
+                    <span className="ds-pet-empty-star ds-pet-empty-star--4" />
+                    <span className="ds-pet-empty-star ds-pet-empty-star--5" />
+                    <div className="ds-pet-empty-pod">
+                      <div className="ds-pet-empty-pod-glow" />
+                      <span className="ds-pet-empty-face">•ᴗ•</span>
+                    </div>
+                    <div className="ds-pet-empty-shadow" />
+                  </div>
+                  <p className="ds-pet-empty-title text-sm font-semibold mb-1" style={{ color: 'var(--color-text)' }}>
+                    🐾 {!isLoggedIn ? '你的搭档正在休眠舱里等你' : '正在唤醒宠物档案...'}
+                  </p>
+                  <p className="text-xs mb-2" style={{ color: 'var(--color-text-secondary)' }}>
+                    {!isLoggedIn ? '登录后会点亮这颗小星球' : '加载宠物列表中...'}
                   </p>
                   {/* v40.8.4 冷启动引导：只做真实路径说明，不承诺赠送宠物/积分 */}
                   <div className="mx-auto max-w-md mt-3 px-4 py-3 text-left" style={{ border: '1px solid var(--color-border)', borderRadius: 8 }}>

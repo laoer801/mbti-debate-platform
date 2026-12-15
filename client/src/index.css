@@ -783,3 +783,97 @@ body {
     radial-gradient(circle, var(--fx-color, #fff) 0 2px, transparent 3px) 23px 23px / 46px 46px;
   animation: kbSparks 0.55s ease-out 0.05s forwards;
 }
+
+/* === v40.8.5 宠物空态趣味化（仅展示层，独立命名空间）=== */
+.ds-pet-empty-stage { position: relative; }
+.ds-pet-empty-art {
+  position: relative; height: 116px; margin: 2px auto 12px; width: 220px; pointer-events: none;
+}
+.ds-pet-empty-pod {
+  position: absolute; left: 50%; top: 16px; width: 72px; height: 72px; margin-left: -36px;
+  border-radius: 22px; display: grid; place-items: center;
+  background: linear-gradient(150deg, rgba(99,102,241,.18), rgba(143,127,245,.06));
+  border: 1px solid rgba(99,102,241,.38);
+  box-shadow: var(--glow-accent, 0 6px 22px rgba(99,102,241,.35));
+  animation: heroFloat 3.6s ease-in-out infinite;
+}
+.ds-pet-empty-pod-glow {
+  position: absolute; inset: -8px; border-radius: 28px;
+  background: radial-gradient(circle, rgba(99,102,241,.22), transparent 68%);
+  animation: glowPulse 2.8s ease-in-out infinite;
+}
+.ds-pet-empty-face {
+  font-family: ui-monospace, monospace; font-size: 15px; font-weight: 700;
+  color: var(--color-accent, #6366f1); letter-spacing: 1px;
+}
+.ds-pet-empty-shadow {
+  position: absolute; left: 50%; bottom: 8px; width: 78px; height: 9px; margin-left: -39px;
+  border-radius: 50%; background: rgba(99,102,241,.16); filter: blur(4px);
+  animation: fuiBreathe 3.6s ease-in-out infinite;
+}
+.ds-pet-empty-star {
+  position: absolute; width: 3px; height: 3px; border-radius: 1px;
+  background: var(--color-accent-2, #8f7ff5); box-shadow: 0 0 6px var(--color-accent, #6366f1);
+  animation: starTwinkle 3s ease-in-out infinite;
+}
+.ds-pet-empty-star--1 { left: 26%; top: 12%; animation-delay: .1s; }
+.ds-pet-empty-star--2 { left: 74%; top: 20%; animation-delay: .5s; }
+.ds-pet-empty-star--3 { left: 18%; top: 58%; animation-delay: .9s; }
+.ds-pet-empty-star--4 { left: 82%; top: 62%; animation-delay: 1.3s; }
+.ds-pet-empty-star--5 { left: 60%; top: 4%; animation-delay: 1.7s; }
+.ds-pet-empty-title { animation: fadeInUp .5s ease both; }
+@media (prefers-reduced-motion: reduce) {
+  .ds-pet-empty-pod, .ds-pet-empty-pod-glow, .ds-pet-empty-shadow, .ds-pet-empty-star { animation: none; }
+}
+
+/* === v40.8.5 每日思辩签弹层（独立命名空间，仅展示层）=== */
+.ds-card-overlay {
+  position: fixed; inset: 0; z-index: 9000; display: grid; place-items: center;
+  background: rgba(8, 10, 20, .72); backdrop-filter: blur(6px); padding: 20px;
+}
+.ds-card-panel {
+  width: min(480px, 100%); max-height: 88vh; overflow-y: auto; padding: 20px 22px 24px;
+  border-radius: 18px; border: 1px solid rgba(99,102,241,.34);
+  background: linear-gradient(160deg, rgba(30,27,60,.97), rgba(14,16,30,.98));
+  box-shadow: 0 20px 70px rgba(0,0,0,.55), var(--glow-accent);
+  color: #e8e8f5;
+}
+.ds-card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ds-card-close { background: none; border: 0; color: #a9a9c8; cursor: pointer; padding: 4px; }
+.ds-card-close:hover { color: #fff; }
+.ds-card-tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+.ds-card-tabs button {
+  flex: 1; padding: 8px; border-radius: 9px; cursor: pointer; font-size: 13px;
+  border: 1px solid rgba(99,102,241,.3); background: rgba(99,102,241,.08); color: #c9c9e8;
+}
+.ds-card-tabs button.active { background: rgba(99,102,241,.28); color: #fff; border-color: var(--color-accent, #6366f1); }
+.ds-card-state { padding: 30px 10px; text-align: center; font-size: 13px; color: #b9b9d4; }
+.ds-card-error { color: #ff9b9b; }
+.ds-card-face {
+  border-radius: 14px; padding: 22px; text-align: center;
+  background: radial-gradient(circle at 50% 18%, rgba(99,102,241,.24), transparent 62%), rgba(255,255,255,.03);
+  border: 1px solid rgba(143,127,245,.26);
+}
+.ds-card-type { font-family: var(--fui-mono, monospace); font-size: 44px; font-weight: 800; letter-spacing: .06em;
+  color: var(--color-accent-2, #8f7ff5); text-shadow: 0 0 24px var(--color-accent, #6366f1); }
+.ds-card-name { font-size: 16px; font-weight: 700; margin: 4px 0 14px; color: #fff; }
+.ds-card-fortune { font-size: 14px; color: #d7d7f0; margin-bottom: 16px; font-style: italic; }
+.ds-card-challenge {
+  text-align: left; font-size: 12.5px; line-height: 1.7; padding: 12px 14px; border-radius: 10px;
+  background: rgba(99,102,241,.1); border-left: 3px solid var(--color-accent, #6366f1); color: #cfcfe8;
+}
+.ds-card-challenge b { color: #fff; }
+.ds-card-foot { margin-top: 16px; font-size: 11.5px; color: #9c9cbd; }
+.ds-card-title { margin-top: 10px; font-size: 12px; color: #ffd166; }
+.ds-card-progress { font-size: 12px; color: #b9b9d4; margin-bottom: 12px; }
+.ds-card-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ds-card-mini {
+  padding: 10px 4px; border-radius: 9px; text-align: center; font-size: 11px;
+  border: 1px solid rgba(255,255,255,.08); background: rgba(255,255,255,.03); color: #77779a;
+}
+.ds-card-mini b { display: block; font-family: var(--fui-mono, monospace); font-size: 13px; }
+.ds-card-mini span { display: block; margin-top: 2px; }
+.ds-card-mini.owned { border-color: rgba(99,102,241,.5); background: rgba(99,102,241,.16); color: #e8e8f5; }
+.ds-card-back { display: block; margin: 16px auto 0; padding: 7px 14px; font-size: 12px; cursor: pointer;
+  border-radius: 8px; border: 1px solid rgba(99,102,241,.35); background: rgba(99,102,241,.12); color: #d7d7f0; }
+@media (prefers-reduced-motion: reduce) { .ds-card-face { animation: none !important; } }

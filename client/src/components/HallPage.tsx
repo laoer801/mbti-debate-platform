@@ -13,6 +13,8 @@ import { getOrInitMemory, type PersonaMemory } from '../utils/personaMemory'
 import { GlobeCanvas } from './GlobeCanvas'
 import { DataStream } from './DataStream'
 import { RadarSweep } from './RadarSweep'
+// v40.8.5 每日思辩签入口（独立组件，纯增量）
+import { DailyCardButton } from './DailyCardButton'
 
 interface HallPageProps {
   selectedTypes: string[]
@@ -187,6 +189,7 @@ export function HallPage({ selectedTypes, onToggleType, onStartTest, onStartDeba
           <button onClick={onStartTest} className="fui-btn" aria-label="人格匹配测试">
             <FlaskConical size={13} /> MATCH TEST
           </button>
+          <DailyCardButton />
           <span className="fui-live ml-2"><i />LIVE</span>
           {selectedTypes.length < 2 && (
             <span className="fui-tag fui-caret" style={{ color: 'var(--fui-ink-3)' }}>

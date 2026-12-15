@@ -29,6 +29,8 @@ import { cloudKbRoutes } from './routes/cloudkb.js'
 import { zhihuRoutes } from './routes/zhihu.js'
 import { zhihuAuthRoutes } from './routes/zhihu-auth.js'
 import { favoritesRoutes } from './routes/favorites.js'
+// v40.8.5 新增：每日 MBTI 思辩签 + 集卡（纯增量趣味玩法）
+import { debateCardRoutes, ensureDebateCardTables } from './routes/debateCards.js'
 // v40.4 新增：多人语音房 + 实力分匹配
 import { voiceRoomRoutes, ensureVoiceTablesSafe } from './routes/voice-room.js'
 import { ratingRoutes, ensureRatingTablesSafe } from './routes/rating.js'
@@ -111,6 +113,8 @@ app.use('/api/cloudkb', cloudKbRoutes)
 app.use('/api/zhihu', zhihuRoutes)
 app.use('/api/zhihu-auth', zhihuAuthRoutes)
 app.use('/api/favorites', favoritesRoutes)
+// v40.8.5 新增：每日思辩签（内部挂 authMiddleware，身份只来自 JWT）
+app.use('/api/fun/cards', debateCardRoutes)
 // v40.4 新增：多人语音房 + TrueSkill 匹配
 app.use('/api/voice-room', voiceRoomRoutes)
 app.use('/api/rating', ratingRoutes)
@@ -249,6 +253,7 @@ initDB().then(() => {
   // v40.4: 确保 v40.4 新表（voice_rooms / player_ratings）在 initDB 后才创建
   try { ensureVoiceTablesSafe() } catch (e) { console.error('[voice-room] ensureVoiceTablesSafe:', e.message) }
   try { ensureRatingTablesSafe() } catch (e) { console.error('[rating] ensureRatingTablesSafe:', e.message) }
+  try { ensureDebateCardTables() } catch (e) { console.error('[fun/cards] ensureDebateCardTables:', e.message) }
 
   server.listen(PORT, () => {
     console.log(`MBTI Debate Server running on http://localhost:${PORT}`)
