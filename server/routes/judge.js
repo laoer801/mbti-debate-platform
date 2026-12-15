@@ -83,7 +83,82 @@ judgeRoutes.post('/rubric/activate', (req, res) => {
  *   - human：用户中途按"P"暂停由人工给出评分（用 payload 传入）
  *
  * 输出：每辩手的 8 维分 + 加权共识 verdict
+ *
+ * v40.7 透明化修复（双模型评审）：旧版 llmScores = heuristicScores 写死，
+ * 对外声称"LLM 裁判"实为本地规则，属能力冒充。现改为：
+ *   - 未配置 LLM_JUDGE_ENDPOINT / LLM_JUDGE_KEY 时，明确标记 judgeSource='heuristic'，
+ *     并在 verdict 文本前缀透明声明，不再假装是 LLM。
+ *   - 配置后走真实 OpenAI 兼容 /chat/completions 打分，失败同样回退并标记来源。
+ *   - 给 LLM 的 prompt 只含原始辩手发言，不泄露启发式评语/分数（避免锚定偏差）。
  */
+
+const JUDGE_DIMENSIONS = ['logic', 'evidence', 'rebuttal', 'clarity', 'demeanor', 'rhetoric', 'strategy', 'ethics']
+
+/**
+ * 可选真实 LLM 裁判。未配置或失败返回 null（调用方回退 heuristic 并标记来源）。
+ * 只把原始发言发给 LLM，绝不携带 heuristic 的分数或 comment。
+ */
+async function llmJudge(messages, rubric) {
+  const endpoint = (process.env.LLM_JUDGE_ENDPOINT || '').trim()
+  const apiKey = (process.env.LLM_JUDGE_KEY || '').trim()
+  const model = (process.env.LLM_JUDGE_MODEL || 'gpt-4o-mini').trim()
+  if (!endpoint || !apiKey) return null
+
+  // 按 typeId 聚合原始发言（只含 typeId / name / 原文，无启发式结论）
+  const byType = {}
+  for (const m of messages) {
+    if (m.isUser || !m.typeId) continue
+    if (!byType[m.typeId]) byType[m.typeId] = { typeId: m.typeId, name: m.typeName || m.typeId, lines: [] }
+    byType[m.typeId].lines.push(String(m.content || '').slice(0, 2000))
+  }
+  const debaters = Object.values(byType).map(d => ({ typeId: d.typeId, name: d.name, speech: d.lines.join('\n') }))
+  if (!debaters.length) return null
+
+  const weights = rubric && rubric.dimensions ? rubric.dimensions : {}
+  const dimDesc = JUDGE_DIMENSIONS.map(k => `${k}(权重${weights[k] ?? 0})`).join('、')
+  const prompt = [
+    '你是辩论赛评委。请按以下 8 个维度为每位辩手打 0-100 分：' + dimDesc + '。',
+    '只输出严格 JSON：数组，每项 {typeId, ' + JUDGE_DIMENSIONS.join(', ') + '}。不要输出其它文字或 markdown。',
+    '辩手发言：' + JSON.stringify(debaters),
+  ].join('\n')
+
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 8000)
+  try {
+    const resp = await fetch(endpoint.replace(/\/$/, '') + '/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + apiKey },
+      body: JSON.stringify({ model, temperature: 0, messages: [{ role: 'user', content: prompt }] }),
+      signal: controller.signal,
+    })
+    if (!resp.ok) return null
+    const json = await resp.json()
+    const text = json?.choices?.[0]?.message?.content
+    if (!text) return null
+    let parsed
+    try { parsed = JSON.parse(text.replace(/```json|```/g, '').trim()) } catch { return null }
+    if (!Array.isArray(parsed)) return null
+
+    // 逐项校验：数值必须在 0-100；不强制与启发式数组等长（只接受有合法 typeId 的项）
+    const clean = []
+    for (const item of parsed) {
+      if (!item || typeof item.typeId !== 'string') continue
+      const row = { typeId: item.typeId }
+      let valid = true
+      for (const k of JUDGE_DIMENSIONS) {
+        const v = item[k]
+        if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 100) { valid = false; break }
+        row[k] = Math.round(v)
+      }
+      if (valid) clean.push(row)
+    }
+    return clean.length ? clean : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timer) // 防止定时器句柄泄漏
+  }
+}
 judgeRoutes.post('/run', async (req, res) => {
   try {
     const { messages, rubricVersion, humanScores } = req.body || {}
@@ -96,12 +171,14 @@ judgeRoutes.post('/run', async (req, res) => {
     if (!rubricRow) return res.status(404).json({ error: 'rubric 版本不存在' })
     const rubric = JSON.parse(rubricRow.rubric_json)
 
-    // 1. 启发式打分（本地规则）
+    // 1. 启发式打分（本地规则，永远计算作为兜底）
     const heuristicScores = heuristicJudge(messages)
 
-    // 2. LLM 打分（暂时离线 fallback——实际可由前端 LLM 客户端复用调用 OpenAI/Claude）
-    // 这里以 heuristic 替代 LLM（避免服务端配 API key），并返回 source 标记
-    const llmScores = heuristicScores   // TODO: 接 lexiang-knowledge-base 或者 llmClient 调外部
+    // 2. LLM 打分：仅当服务端显式配置时才真实调用；否则明确标记来源，不再冒充
+    const realLlmScores = await llmJudge(messages, rubric)
+    const judgeSource = realLlmScores ? 'llm' : 'heuristic'
+    // 未接 LLM 时把 heuristic 作为融合占位，但 judgeSource 与 verdict 均如实标注
+    const llmScores = realLlmScores || heuristicScores
 
     // 3. 人工打分（可选）
     const humanMap = (humanScores && typeof humanScores === 'object') ? humanScores : {}
@@ -109,9 +186,13 @@ judgeRoutes.post('/run', async (req, res) => {
     // 4. 加权共识：heuristic × 0.45 + llm × 0.45 + human × 0.10（如果有人工）
     const consensus = mergeScores(heuristicScores, llmScores, humanMap, rubric.dimensions)
 
-    // 5. 保存 verdict
+    // 5. 透明化：启发式来源时在 verdict 前加声明，避免用户误以为是 AI 大模型评审
     const verdictId = uuidv4()
-    const verdictText = generateVerdictText(consensus)
+    let verdictText = generateVerdictText(consensus)
+    if (judgeSource === 'heuristic') {
+      verdictText = '【规则裁判·非大模型】本结果由本地启发式规则生成（未接入 LLM 裁判）：\n' + verdictText
+    }
+
     db.prepare(`
       INSERT INTO judge_verdicts (id, session_id, rubric_version, judge_json, consensus_json, verdict_text, citations_json, created_at)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -119,14 +200,14 @@ judgeRoutes.post('/run', async (req, res) => {
       verdictId,
       null,
       rubricVersion,
-      JSON.stringify({ heuristic: heuristicScores, llm: llmScores, human: humanMap }),
+      JSON.stringify({ heuristic: heuristicScores, llm: realLlmScores, human: humanMap, judgeSource }),
       JSON.stringify(consensus),
       verdictText,
       '[]',
       Date.now()
     )
 
-    res.json({ ok: true, verdictId, scores: consensus, verdict: verdictText })
+    res.json({ ok: true, verdictId, judgeSource, scores: consensus, verdict: verdictText })
   } catch (e) {
     res.status(500).json({ error: e.message })
   }
@@ -226,7 +307,15 @@ function mergeScores(heuristic, llm, human, dims) {
       const hh = h[k] ?? 50
       const ll = l[k] ?? hh
       const uu = u[k]
-      m[k] = Math.round(hh * wH + ll * wL + (typeof uu === 'number' ? uu * wU : hh * wH + ll * wL))
+      // v40.7 bugfix：旧版在「无人工打分」分支把 hh*wH+ll*wL 重复累加了一遍，
+      // 导致所有维度分翻倍越界（clarity 176 / total 126）。
+      // 正确：有人工分才用权重融合；无人工分则按 wH/wL 归一化（合计=1），不再重复加。
+      if (typeof uu === 'number' && wU > 0) {
+        m[k] = Math.round(hh * wH + ll * wL + uu * wU)
+      } else {
+        const denom = wH + wL
+        m[k] = denom > 0 ? Math.round((hh * wH + ll * wL) / denom) : Math.round(hh)
+      }
     }
     // 总分按 dims 权重再算一遍
     m.total = Math.round(Object.keys(dims).reduce((s, k) => s + m[k] * dims[k], 0))

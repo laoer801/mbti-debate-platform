@@ -85,12 +85,13 @@ export class WebSpeechVoiceEngine implements VoiceEngine {
 
 export class CloudRealtimeVoiceEngine implements VoiceEngine {
   readonly id = 'cloud-realtime'
-  readonly name = '云端实时语音（需 API Key）'
+  // v40.7 诚实文案：这是未实现的占位引擎，不得让用户误以为配了 Key 就能用
+  readonly name = '云端实时语音（未实现 · 暂不可用）'
 
   private _enabled = false
 
   get supported(): boolean {
-    // TODO: 检测后端 /api/voice 是否已配置可用
+    // 后端 /api/voice 代理尚未实现，故恒不可用（保留类与占位，待后续接入）
     return false
   }
 
@@ -99,6 +100,12 @@ export class CloudRealtimeVoiceEngine implements VoiceEngine {
   }
 
   setEnabled(v: boolean): void {
+    // 未实现前拒绝启用，避免 UI 显示"已开启"却没有任何声音
+    if (v && !this.supported) {
+      this._enabled = false
+      console.warn('[voice] 云端实时语音尚未实现，无法启用。请使用浏览器语音引擎。')
+      return
+    }
     this._enabled = v
     // TODO: 接入后持久化并校验 API Key
   }

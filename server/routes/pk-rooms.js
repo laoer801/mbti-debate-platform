@@ -1,4 +1,5 @@
 import { Router } from 'express'
+import { randomBytes } from 'crypto'
 import { v4 as uuidv4 } from 'uuid'
 import { getDB } from '../db.js'
 import { DEFAULT_PET_SPRITES, getPetWithBonus, settlePetBattle } from './pets.js'
@@ -216,23 +217,132 @@ function getBattleStates(db, roomId) {
 }
 
 /**
- * 发言伤害计算（服务器权威，两端一致）
- * 公式：base = max(1, atk − def/2)；质量乘数 = 0.7 + min(0.8, 字数/150) + 反驳词(≤0.3) + 论据词(≤0.2)
- * 随机 0.85~1.15；暴击率 = spd/200 → ×1.5
+ * 发言伤害计算（服务器权威）
+ * v40.7 反刷分修复（GPT 方案 + Gemini 交叉意见）：
+ *   - 字数收益改为对数并封顶，杜绝 150 字凑数刷满质量。
+ *   - 重复堆砌（单字/四字片段/英文词）折算有效字数并施加质量惩罚。
+ *   - 关键词按分句判定，避免一句“但是根据数据”即拿满奖励。
+ *   - 随机区间收窄到 ±4%、暴击率封顶 12% / 倍率 1.2（原 ±15%、40%、1.5 太赌）。
+ *   - 随机由「服务端盐 + 输入」派生：客户端无法离线枚举刷暴击；
+ *     serverSalt 为可选参数，单测注入固定盐即可复现（保持可测纯函数）。
  */
-const REBUTTAL_RE = /不对|错误|反驳|否认|未必|并非|相反|但是|然而|不同意|wrong|not true|however|but|disagree|refute|objection/i
-const EVIDENCE_RE = /根据|数据|研究表明|例如|举例|案例|统计|调查|实验|证据|事实|research|study|data|evidence|example|according to/i
+const REBUTTAL_RE = /不对|错误|反驳|否认|未必|并非|相反|但是|然而|不同意|\b(?:wrong|not\s+true|however|but|disagree|refute|objection)\b/i
+const EVIDENCE_RE = /根据|数据|研究表明|例如|举例|案例|统计|调查|实验|证据|事实|\b(?:research|study|data|evidence|example|according\s+to)\b/i
 
-function computeDamage(attacker, defender, content) {
-  const base = Math.max(1, attacker.atk - Math.floor(defender.def / 2))
-  let quality = 0.7 + Math.min(0.8, content.length / 150)
-  if (REBUTTAL_RE.test(content)) quality += 0.3
-  if (EVIDENCE_RE.test(content)) quality += 0.2
-  const rand = 0.85 + Math.random() * 0.3
-  let dmg = Math.round(base * quality * rand)
-  const crit = Math.random() < Math.min(0.4, attacker.spd / 200)
-  if (crit) dmg = Math.round(dmg * 1.5)
-  return { damage: Math.max(1, dmg), crit }
+const PK_DAMAGE_RULES = Object.freeze({
+  maxContentLength: 4096,
+  lengthCap: 180,
+  lengthBonus: 0.45,
+  rebuttalBonus: 0.18,
+  evidenceBonus: 0.14,
+  repetitionPenalty: 0.65,
+  randomRange: 0.04,
+  maxCritChance: 0.12,
+  critSpeedDivisor: 500,
+  critMultiplier: 1.2,
+})
+
+function pkClamp(value, min, max) { return Math.max(min, Math.min(max, value)) }
+function pkStat(value) {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) : 0
+}
+
+// 归一化：先剥离零宽/控制字符（Gemini 交叉意见：否则插入 U+200B 可绕过重复检测），
+// 再 NFKC + 去标点，最后截断（先去噪再 slice，防止开头灌零宽字符把有效内容截空）。
+function pkNormalizeContent(content) {
+  return (typeof content === 'string' ? content : '')
+    .replace(/[\u200B-\u200D\uFEFF\u0000-\u001F]/g, '') // 剥零宽/控制字符
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+    .slice(0, PK_DAMAGE_RULES.maxContentLength)
+}
+
+// FNV-1a + avalanche：仅用于小幅游戏波动，不是安全随机数。
+function pkRandom01(seed) {
+  if (typeof seed !== 'string') return 0.5
+  let hash = 0x811c9dc5
+  for (let i = 0; i < seed.length; i++) hash = Math.imul(hash ^ seed.charCodeAt(i), 0x01000193)
+  hash ^= hash >>> 16
+  hash = Math.imul(hash, 0x85ebca6b)
+  hash ^= hash >>> 13
+  hash = Math.imul(hash, 0xc2b2ae35)
+  hash ^= hash >>> 16
+  return (hash >>> 0) / 0x100000000
+}
+
+function pkRepetitionScore(text) {
+  const chars = Array.from(text.replace(/\s+/g, ''))
+  const length = chars.length
+  if (length < 12) return 0
+  const frequencies = new Map()
+  let maxFrequency = 0
+  for (const char of chars) {
+    const count = (frequencies.get(char) || 0) + 1
+    frequencies.set(char, count)
+    maxFrequency = Math.max(maxFrequency, count)
+  }
+  const characterScore = pkClamp((maxFrequency / length - 0.18) / 0.42, 0, 1)
+  const grams = new Map()
+  let duplicateGrams = 0
+  const gramCount = length - 3
+  for (let i = 0; i < gramCount; i++) {
+    const gram = chars.slice(i, i + 4).join('')
+    const count = (grams.get(gram) || 0) + 1
+    grams.set(gram, count)
+    if (count > 1) duplicateGrams++
+  }
+  const phraseScore = gramCount > 0 ? pkClamp((duplicateGrams / gramCount - 0.15) / 0.65, 0, 1) : 0
+  const words = text.match(/[a-z]+/g) || []
+  let wordScore = 0
+  if (words.length >= 8) {
+    const counts = new Map()
+    let excess = 0
+    for (const word of words) {
+      const count = (counts.get(word) || 0) + 1
+      counts.set(word, count)
+      if (count > 2) excess++
+    }
+    wordScore = pkClamp((excess / words.length - 0.15) / 0.55, 0, 1)
+  }
+  return Math.max(characterScore, phraseScore, wordScore)
+}
+
+function computeDamage(attacker, defender, content, serverSalt) {
+  const rules = PK_DAMAGE_RULES
+  const atk = pkStat(attacker && attacker.atk)
+  const def = pkStat(defender && defender.def)
+  const spd = pkStat(attacker && attacker.spd)
+  const base = Math.max(1, atk - Math.floor(def / 2))
+
+  const text = pkNormalizeContent(content)
+  const length = Array.from(text.replace(/\s+/g, '')).length
+  const repetition = pkRepetitionScore(text)
+  const effectiveLength = Math.min(rules.lengthCap, length * (1 - 0.85 * repetition))
+  const lengthBonus = rules.lengthBonus *
+    Math.log1p(effectiveLength / 20) / Math.log1p(rules.lengthCap / 20)
+
+  const clauses = (typeof content === 'string' ? content : '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .slice(0, rules.maxContentLength)
+    .normalize('NFKC')
+    .split(/[。！？!?；;\n]+/u)
+    .map(pkNormalizeContent)
+    .filter(clause => Array.from(clause.replace(/\s+/g, '')).length >= 16 && pkRepetitionScore(clause) < 0.45)
+  const argumentBonus = (clauses.some(c => REBUTTAL_RE.test(c)) ? rules.rebuttalBonus : 0) +
+    (clauses.some(c => EVIDENCE_RE.test(c)) ? rules.evidenceBonus : 0)
+  const quality = (0.7 + lengthBonus + argumentBonus * (1 - repetition)) * (1 - rules.repetitionPenalty * repetition)
+
+  // 服务端盐：运行时用随机（客户端不可预测）；单测注入固定值即可复现。
+  const salt = typeof serverSalt === 'string' ? serverSalt : String(Date.now()) + ':' + Math.random()
+  const seed = JSON.stringify([atk, def, spd, text])
+  const rand = 1 - rules.randomRange + pkRandom01('damage:' + salt + ':' + seed) * rules.randomRange * 2
+  const critChance = Math.min(rules.maxCritChance, spd / rules.critSpeedDivisor)
+  const crit = pkRandom01('crit:' + salt + ':' + seed) < critChance
+  let damage = Math.round(base * quality * rand)
+  if (crit) damage = Math.round(damage * rules.critMultiplier)
+  return { damage: Math.max(1, damage), crit }
 }
 
 /**
@@ -248,7 +358,9 @@ function applyPetAttack(db, roomId, attackerId, content) {
   ).get(roomId, attackerId)
   if (!defender) return null
 
-  const { damage, crit } = computeDamage(attacker, defender, content)
+  // 服务端不可预测盐，防止客户端通过微调文本离线枚举暴击/波动
+  const serverSalt = randomBytes(16).toString('hex')
+  const { damage, crit } = computeDamage(attacker, defender, content, serverSalt)
 
   const newDefHp = Math.max(0, defender.hp - damage)
   db.prepare('UPDATE pk_battle_state SET damage_dealt = damage_dealt + ? WHERE room_id = ? AND user_id = ?')

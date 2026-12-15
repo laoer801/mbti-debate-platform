@@ -428,14 +428,14 @@ function AppContent() {
 
           {activeTab === 'debate' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="arena" index="02" title="ARENA" subtitle="辩论室" live>
+              <FUIPageWrapper variant="arena" index="02" title="辩论室" subtitle="ARENA" live>
                 <DebateRoom
                   topic={topic}
                   messages={messages}
                   selectedTypes={selectedTypes}
                   onSendMessage={handleSendMessage}
                   onBotMessage={handleBotMessage}
-                  isDebating={true}
+                  isDebating={Boolean(topic.trim())}
                   setIsDebating={() => {}}
                   toggleTheme={toggleTheme}
                   theme={theme}
@@ -453,7 +453,7 @@ function AppContent() {
 
           {activeTab === 'scene' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="scene" index="03" title="SCENE" subtitle="场景模式">
+              <FUIPageWrapper variant="scene" index="03" title="场景模式" subtitle="SCENE">
                 <SceneMode onStartDebate={(t: string, types: string[], sId?: string) => startDebate(t, types, sId)} />
               </FUIPageWrapper>
             </Suspense>
@@ -461,7 +461,7 @@ function AppContent() {
 
           {activeTab === 'square' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="broadcast" index="04" title="SQUARE" subtitle="观点广场" live>
+              <FUIPageWrapper variant="broadcast" index="04" title="观点广场" subtitle="SQUARE" live>
                 <CommunitySquare />
               </FUIPageWrapper>
             </Suspense>
@@ -469,7 +469,7 @@ function AppContent() {
 
           {activeTab === 'match' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="match" index="05" title="MATCH" subtitle="人格匹配">
+              <FUIPageWrapper variant="match" index="05" title="人格匹配" subtitle="MATCH">
                 <MatchPanel />
               </FUIPageWrapper>
             </Suspense>
@@ -477,7 +477,7 @@ function AppContent() {
 
           {activeTab === 'history' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="log" index="06" title="ARCHIVE" subtitle="历史记录">
+              <FUIPageWrapper variant="log" index="06" title="历史记录" subtitle="ARCHIVE">
                 <HistoryPage
                   sessions={sessions}
                   onReplay={handleReplay}
@@ -489,7 +489,7 @@ function AppContent() {
 
           {activeTab === 'stats' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="analytics" index="07" title="ANALYTICS" subtitle="数据统计">
+              <FUIPageWrapper variant="analytics" index="07" title="数据统计" subtitle="ANALYTICS">
                 <StatsDashboard />
               </FUIPageWrapper>
             </Suspense>
@@ -497,7 +497,7 @@ function AppContent() {
 
           {activeTab === 'pk' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="combat" index="08" title="COMBAT" subtitle="PK 对战" live>
+              <FUIPageWrapper variant="combat" index="08" title="PK 对战" subtitle="COMBAT" live>
                 {activePKRoomId ? (
                   <PKRoomView
                     roomId={activePKRoomId}
@@ -514,7 +514,7 @@ function AppContent() {
 
           {activeTab === 'pets' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="habitat" index="09" title="HABITAT" subtitle="宠物商城">
+              <FUIPageWrapper variant="habitat" index="09" title="宠物商城" subtitle="HABITAT">
                 <PetShop />
               </FUIPageWrapper>
             </Suspense>
@@ -522,7 +522,7 @@ function AppContent() {
 
           {activeTab === 'chat' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="link" index="10" title="DIALOGUE" subtitle="1v1 对话" live>
+              <FUIPageWrapper variant="link" index="10" title="1v1 对话" subtitle="DIALOGUE" live>
                 <PersonaChat onSaveSession={saveDuelSession} incomingTopic={chatIncoming} onIncomingConsumed={() => setChatIncoming(null)} />
               </FUIPageWrapper>
             </Suspense>
@@ -530,7 +530,7 @@ function AppContent() {
 
           {activeTab === 'library' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="archive" index="11" title="ARCHIVE" subtitle="知识库">
+              <FUIPageWrapper variant="archive" index="11" title="知识库" subtitle="ARCHIVE">
                 <KnowledgeLibrary />
               </FUIPageWrapper>
             </Suspense>
@@ -539,7 +539,7 @@ function AppContent() {
           {/* v35 后台管理（仅管理员可进入，权限守卫兜底） */}
           {activeTab === 'admin' && user?.role === 'admin' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="control" index="12" title="CONTROL" subtitle="后台管理" live>
+              <FUIPageWrapper variant="control" index="12" title="后台管理" subtitle="CONTROL" live>
                 <AdminPage />
               </FUIPageWrapper>
             </Suspense>
@@ -547,7 +547,7 @@ function AppContent() {
 
           {activeTab === 'settings' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="config" index="13" title="CONFIG" subtitle="设置">
+              <FUIPageWrapper variant="config" index="13" title="设置" subtitle="CONFIG">
                 <SettingsPage
                   theme={theme}
                   setTheme={setTheme}
