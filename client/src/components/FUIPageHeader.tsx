@@ -21,6 +21,7 @@ export function FUIPageHeader({ index, title, subtitle, status, live, right }: P
     <div
       className="fui-page-header"
       style={{
+        flexShrink: 0,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',

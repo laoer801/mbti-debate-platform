@@ -34,7 +34,11 @@ export function FUIPageWrapper({ variant, index, title, subtitle, status, live, 
       style={{
         position: 'relative',
         height: '100%',
-        overflow: 'auto',
+        // v40.8.8：标准 flex 列布局——让 content 拿到确定高度，内页 h-full 才能撑满视口；
+        // 各内页根节点自带 overflow-y-auto，故此处用 hidden，避免 header+content+footer 叠加产生外层滚动条
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
         background: 'var(--fui-bg)',
       }}
     >
@@ -50,7 +54,11 @@ export function FUIPageWrapper({ variant, index, title, subtitle, status, live, 
         style={{
           position: 'relative',
           zIndex: 1,
-          minHeight: 'calc(100% - 49px)',
+          // v40.8.8：flex:1 + minHeight:0 是关键——占满 header/footer 之外的全部高度，
+          // 且允许内部滚动（内页 h-full + overflow-y-auto 生效），不再留白或顶出滚动条
+          flex: '1 1 0',
+          minHeight: 0,
+          overflow: 'hidden',
         }}
       >
         {children}
@@ -60,6 +68,7 @@ export function FUIPageWrapper({ variant, index, title, subtitle, status, live, 
       <div
         className="fui-page-footer"
         style={{
+          flexShrink: 0,
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
