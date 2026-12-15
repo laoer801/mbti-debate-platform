@@ -13,6 +13,12 @@ import { personalitySystems } from '../data/personalitySystem'
 import type { PersonalitySystem, FewShotExample } from '../data/personalitySystem'
 import type { LearningMaterial, LearningSnippet } from './learningStore'
 import { PERSONA_SOURCES } from './debatePrompts'
+// v40.8.6 核心功能加强：开头轮转 / 裁判防刷分 / 拼接平滑（纯函数，只增不删）
+import { createOpenerRotation, scoreDebateContent, weightedDebateTotal, smoothPersonaText } from './debatePersonaFix'
+
+// 按人格隔离的开头游标（新辩论可调用 resetLocalOpenerRotation 清零）
+const localOpenerRotation = createOpenerRotation()
+export function resetLocalOpenerRotation(persona?: string): void { localOpenerRotation.reset(persona) }
 
 // ============ 类型 ============
 
@@ -582,7 +588,8 @@ function buildOpening(
   learning?: LearningMaterial
 ): string {
   const voice = voiceOf(typeId)
-  const opener = voice.openers[Math.floor(Math.random() * voice.openers.length)]
+  // v40.8.6：确定性轮转，避免同人格连续发言开头重复（只替换选择表达式，词库不动）
+  const opener = localOpenerRotation.take(typeId, voice.openers)
   const declare = stanceDeclare(side, voice)
   const point = voice.pointOpeners[Math.floor(Math.random() * voice.pointOpeners.length)]
   const reason = reasonPool[Math.floor(Math.random() * reasonPool.length)]
@@ -829,6 +836,8 @@ export function generateDebateResponse(
 
   // --- 确保人设一致性 ---
   content = ensurePersonaConsistency(content, system)
+  // v40.8.6：修复模板拼接产生的冲突标点（"？。" / "。。" / 系动词堆砌），不改语义
+  content = smoothPersonaText(content)
 
   // --- 计算确信度 ---
   const baseConf = confidenceBases[typeId] || { score: 60, logic: 60, persuasion: 60, fun: 50 }
@@ -889,19 +898,12 @@ export function judgeDebate(
     const msgCount = msgs.length
     if (msgCount === 0) continue
 
-    // 逻辑性：逻辑连接词密度 + 结构完整度
-    const logicMarks = (allText.match(/因为|所以|因此|前提|推论|如果|那么|但是|然而|证明|意味着/g) || []).length
-    const hasStructure = /第一|第二|第三|首先|其次|最后/.test(allText) ? 12 : 0
-    const logic = Math.min(98, Math.round(42 + logicMarks * 4 + hasStructure + (msgCount > 1 ? 6 : 0)))
-
-    // 论据质量：干货密度（数据/例子/类比/书籍引用）
-    const evMarks = (allText.match(/数据|统计|研究|调查|比如|例如|打个比方|就像|案例|书中|曾经|数据显示|概率|样本/g) || []).length
-    const evidence = Math.min(98, Math.round(38 + evMarks * 5 + (msgCount > 2 ? 8 : 0)))
-
-    // 反驳有效性：引用对方原话（「」）+ 反驳词
-    const quoteMarks = (allText.match(/「[^」]+」/g) || []).length
-    const rebutMarks = (allText.match(/反驳|不同意|站不住|漏洞|你刚说|你混淆|以偏概全|偷换概念|不成立/g) || []).length
-    const rebuttal = Math.min(98, Math.round(34 + quoteMarks * 7 + rebutMarks * 4))
+    // v40.8.6：防刷分重做——词种去重 + 实质字符门槛 + 密度折扣（实测空话87→显著降低）
+    const hasStructure = /第一|第二|第三|首先|其次|最后/.test(allText)
+    const rawScores = scoreDebateContent(allText, msgCount, hasStructure)
+    const logic = Math.round(rawScores.logic)
+    const evidence = Math.round(rawScores.evidence)
+    const rebuttal = Math.round(rawScores.rebuttal)
 
     // 表达清晰度：句子长度适中 + 标点完整
     const sentences = allText.split(/[。！？!?]/).filter(s => s.trim().length > 0)
@@ -920,7 +922,8 @@ export function judgeDebate(
     demeanor += politeMarks * 2
     demeanor = Math.max(30, Math.min(98, demeanor))
 
-    const total = Math.round(logic * 0.25 + evidence * 0.2 + rebuttal * 0.25 + clarity * 0.15 + demeanor * 0.15)
+    // v40.8.6：统一走防刷分权重函数（权重与原实现完全一致）
+    const total = Math.round(weightedDebateTotal({ logic, evidence, rebuttal, clarity, demeanor }))
 
     // 评语
     let comment = ''
