@@ -112,9 +112,9 @@ export function TabBar({ activeTab, onChange, debateCount, notificationDot, onLo
               aria-label={tab.label}
               onClick={() => handleSelect(tab.id)}
               className={clsx('fui-tab relative', isActive && 'on')}
-              title={tab.label}
+              title={`${tab.label} · ${tab.en}`}
             >
-              {tab.en}
+              {tab.label}
               {tab.id === 'debate' && debateCount && debateCount > 0 && (
                 <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-red-500 text-white text-[10px] flex items-center justify-center font-bold">
                   {debateCount}

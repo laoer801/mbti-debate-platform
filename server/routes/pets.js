@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { v4 as uuidv4 } from 'uuid'
 import { getDB } from '../db.js'
+import { computeAntiBoomFactor, applyAntiBoom } from '../pet-anti-boom.js'
 
 export const petRoutes = Router()
 
@@ -187,22 +188,24 @@ export function settlePetBattle(db, { userId, won, damageDealt, damageTaken, deb
     return ({ logic:'逻辑', evidence:'论据', rhetoric:'修辞', strategy:'策略', clarity:'表达', demeanor:'风度', ethics:'伦理' })[k] || k
   }
 
-  // 反 boom：连续 3 场某维度 < 30 → 该维度上限 5%（key）
+  // 反 boom（v40.8.4 修复）：连续低场敷衍辩论会抑制【本场新增属性】，但不回收历史属性、不硬封顶。
+  // 旧实现里 curLink 初始化为全 0，乘 0.05 仍是 0 且从未被使用——是完全失效的死代码。
+  // 新实现：读最近 3 场的七维均分，连续走低则对本场成长增量打折（最低 50%），
+  // 只影响本次结算的增量，老玩家已获得的属性一律保留。
   const recent = db.prepare(`SELECT dim_scores FROM pet_dim_history WHERE user_id = ? ORDER BY created_at DESC LIMIT 3`).all(userId)
   const recentArr = recent.map(r => safeJson(r.dim_scores) || [])
-  for (const [key] of Object.entries(PET_LINK)) {
-    const tail3 = recentArr.slice(0, 3)
-    if (tail3.length === 3 && tail3.every(arr => (arr.find(s => s.key === key)?.score ?? 50) < 30)) {
-      // 抑制属性增量
-      const curLink = { atk: 0, def: 0, spd: 0, hpBonus: 0 }
-      for (const k of Object.keys(curLink)) curLink[k] = Math.floor(curLink[k] * 0.05)
-    }
-  }
+  const antiBoom = computeAntiBoomFactor(recentArr)
 
   // 读取已解锁技能（持久化 pet_skills）
   ensureSkillsTable(db)
   const prevSkills = db.prepare('SELECT skill_id FROM pet_skills WHERE user_id = ?').all(userId).map(r => r.skill_id)
   const link = computeLink(dimScores, pet.level, prevSkills)
+  // v40.8.4：把反 boom 系数应用到本场七维成长增量（只减本场新增，不动历史属性）
+  if (antiBoom.low) {
+    const damped = applyAntiBoom(link, antiBoom.factor)
+    for (const k of ['atk', 'def', 'spd', 'hpBonus']) link[k] = damped[k]
+    link.lines.push(`⚠️ 近期辩论质量偏低（连续 ${antiBoom.streak} 场），本场成长按 ${Math.round(antiBoom.factor * 100)}% 结算（历史属性不受影响）`)
+  }
   // 把解锁的技能落地
   if (link.unlockedSkill) {
     db.prepare(`INSERT OR IGNORE INTO pet_skills (user_id, skill_id, unlocked_at) VALUES (?, ?, ?)`)

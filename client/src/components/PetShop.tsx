@@ -263,9 +263,19 @@ export function PetShop() {
               </p>
               {selectablePets.length === 0 ? (
                 <div className="text-center py-8">
-                  <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
+                  <p className="text-sm mb-2" style={{ color: 'var(--color-text-secondary)' }}>
                     {!isLoggedIn ? '请先登录后选择宠物' : '加载宠物列表中...'}
                   </p>
+                  {/* v40.8.4 冷启动引导：只做真实路径说明，不承诺赠送宠物/积分 */}
+                  <div className="mx-auto max-w-md mt-3 px-4 py-3 text-left" style={{ border: '1px solid var(--color-border)', borderRadius: 8 }}>
+                    <p className="text-xs font-semibold mb-1" style={{ color: 'var(--color-accent)' }}>🪙 如何获得积分？</p>
+                    <p className="text-xs leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>
+                      登录后在「人格大厅」选两位人格发起辩论，或在「PK房间」对战：获胜得 30 积分、参与得 10 积分。攒够积分即可来此兑换装备。
+                    </p>
+                    <p className="text-xs mt-2" style={{ color: 'var(--color-text-secondary)' }}>
+                      💡 顶部导航按数字键 1 返回人格大厅、8 进入 PK 房间。
+                    </p>
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
