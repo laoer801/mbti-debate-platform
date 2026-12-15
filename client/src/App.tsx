@@ -428,7 +428,8 @@ function AppContent() {
 
           {activeTab === 'debate' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="arena" index="02" title="辩论室" subtitle="ARENA" live>
+              <FUIPageWrapper variant="arena" index="02" title="辩论室" subtitle="ARENA · 议题交锋" live>
+                <div className="ds-zone-hint">围绕议题展开不同立场的交锋，支持六种辩论模式。想和单个人格长期聊天、提问科普？请用顶部「1V1对话」。</div>
                 <DebateRoom
                   topic={topic}
                   messages={messages}
@@ -453,7 +454,8 @@ function AppContent() {
 
           {activeTab === 'scene' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="scene" index="03" title="场景模式" subtitle="SCENE">
+              <FUIPageWrapper variant="scene" index="03" title="场景模式" subtitle="SCENE · 情境开局">
+                <div className="ds-zone-hint">先选一个讨论场景，再进入辩论室。场景只决定如何开局，具体交锋在辩论室展开。</div>
                 <SceneMode onStartDebate={(t: string, types: string[], sId?: string) => startDebate(t, types, sId)} />
               </FUIPageWrapper>
             </Suspense>
@@ -522,7 +524,8 @@ function AppContent() {
 
           {activeTab === 'chat' && (
             <Suspense fallback={<MiniSkeleton />}>
-              <FUIPageWrapper variant="link" index="10" title="1v1 对话" subtitle="DIALOGUE" live>
+              <FUIPageWrapper variant="link" index="10" title="1v1 对话" subtitle="DIALOGUE · 人格交流" live>
+                <div className="ds-zone-hint">与一个人格提问、探讨和学习，无裁判、无胜负。想围绕议题按规则交锋？请去「辩论室」。</div>
                 <PersonaChat onSaveSession={saveDuelSession} incomingTopic={chatIncoming} onIncomingConsumed={() => setChatIncoming(null)} />
               </FUIPageWrapper>
             </Suspense>

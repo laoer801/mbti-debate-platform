@@ -10,6 +10,7 @@
 import { personalitySystems } from '../data/personalitySystem'
 import { findCasesForTopic, randomCase, type DebateCase } from '../data/debateCases'
 import { buildHotTopicSection } from '../data/hotTopics'
+import { withDebateQualityRules } from './debateQualityRules' // v40.8.7 有效交锋规则（LLM 分支）
 import { findExamplesForTopic, type DebateExample } from '../data/debateExamples'
 import { buildDriveSection } from '../data/personaDrives'
 import { buildStatePrompt, type PersonaState } from './personaEngine'
@@ -966,10 +967,12 @@ export function buildDepthTask(ownSpeechCount: number): string {
  * 构造一次 LLM 调用的完整 messages
  */
 export function buildSpeechMessages(ctx: PersonaSpeechContext) {
-  const system = buildPersonaSystemPrompt(ctx.typeId, ctx.topic, ctx.side, {
+  const baseSystem = buildPersonaSystemPrompt(ctx.typeId, ctx.topic, ctx.side, {
     state: ctx.state,
     memory: ctx.memory,
   })
+  // v40.8.7：追加"有效交锋"规则（只增不删，仅作用于 LLM 分支的 system prompt）
+  const system = withDebateQualityRules(baseSystem)
   const protocol = buildContextProtocol(ctx.topic, ctx.side)
   const stage = buildStageInstruction(ctx.stage, ctx.ownSpeechCount === 0)
   const depthTask = buildDepthTask(ctx.ownSpeechCount)

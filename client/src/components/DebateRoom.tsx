@@ -727,6 +727,9 @@ export function DebateRoom({
             <span>{currentMode.emoji}</span>
             <span className="font-medium">{currentMode.name}模式</span>
             <span>· {currentMode.description}</span>
+            {(debateMode === 'duel' || debateMode === 'dialogue') && (
+              <span className="ds-mode-clarify">辩论室内的往来／讨论模式，不等同于顶部独立的「1V1对话」</span>
+            )}
             <span className="ml-auto flex items-center gap-2">
               {autoOn && <span className="inline-flex items-center gap-1" style={{ color: 'var(--color-accent)' }}><Zap size={10} /> 人格自主辩论中，随时插话</span>}
               {autoEnded && <span>本场自动辩论已告一段落</span>}
@@ -734,6 +737,17 @@ export function DebateRoom({
             </span>
           </div>
         )}
+
+        {/* v40.8.7 AI 状态条：只读展示既有状态，让"AI 到底在不在做事"可见（不改业务逻辑） */}
+        <div className="ds-ai-bar" role="status" aria-live="polite">
+          <span className={`ds-ai-bar-dot ${isStreaming ? 'ds-ai-bar-dot--busy' : ''}`} aria-hidden="true" />
+          <span className="ds-ai-bar-label">
+            {isStreaming ? 'AI 正在生成发言' : (hasAnyAIChannel() ? 'AI 引擎已就绪 · 随时可插话' : '本地推演模式 · 免配置可体验')}
+          </span>
+          <span className="ds-ai-bar-sep">·</span>
+          <span className="ds-ai-bar-mode">{currentMode ? `${currentMode.name} · 多方自主轮转` : '多方自主轮转'}</span>
+          <span className="ds-ai-bar-round">第 {roundCountRef.current} 轮</span>
+        </div>
 
         {/* v31 人格状态卡：情绪 / 精力 / 亲密度 / 话题新鲜度——每轮对话后实时演化，重置即清空状态与记忆 */}
         {participantProfiles.length > 0 && (
@@ -791,8 +805,10 @@ export function DebateRoom({
         {/* 消息列表 */}
         <div className="flex-1 overflow-y-auto py-2" role="log" aria-label="辩论消息列表" aria-live="polite">
           {messages.length === 0 && !isStreaming && (
-            <div className="flex items-center justify-center h-full" style={{ color: 'var(--color-text-tertiary)' }}>
-              <div className="text-center">
+            <div className="ds-empty-stage flex items-center justify-center h-full" style={{ color: 'var(--color-text-tertiary)' }}>
+              <div className="ds-empty-backdrop" aria-hidden="true" />
+              <div className="ds-empty-shell text-center">
+                {/* 原有节点全部保留：orb + 两句原文案 + 参与者标签 */}
                 <div className="flex justify-center mb-3"><div className="thinking-orb" aria-hidden="true" /></div>
                 <p className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>辩论即将开始...</p>
                 <p className="text-xs mt-1">人格们将自主辩论，你可以随时插话</p>
@@ -802,6 +818,30 @@ export function DebateRoom({
                       {p.emoji} {p.id}
                     </span>
                   ))}
+                </div>
+                {/* v40.8.7 新增：开场准备区（纯展示，只增不删，不拦截原有交互） */}
+                <div className="ds-empty-guide">
+                  <div className="ds-empty-guide-title">如何开始一场辩论</div>
+                  <div className="ds-empty-guide-grid">
+                    <div className="ds-empty-guide-card">
+                      <span className="ds-empty-guide-step">01</span>
+                      <b>先定辩题</b>
+                      <span>点顶部「请选择话题」，或去「场景模式」挑一个情境开局</span>
+                    </div>
+                    <div className="ds-empty-guide-card">
+                      <span className="ds-empty-guide-step">02</span>
+                      <b>抛个引子</b>
+                      <span>在下方输入框发出第一个观点，即可点燃多轮 AI 交锋</span>
+                    </div>
+                    <div className="ds-empty-guide-card">
+                      <span className="ds-empty-guide-step">03</span>
+                      <b>随时插话</b>
+                      <span>人格自主推进，你可在任意一轮插入自己的看法</span>
+                    </div>
+                  </div>
+                  <div className="ds-empty-guide-foot">
+                    💡 想和单个人格长期聊天、提问科普？请用顶部「1V1对话」（无裁判、无胜负）
+                  </div>
                 </div>
               </div>
             </div>

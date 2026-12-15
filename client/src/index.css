@@ -877,3 +877,51 @@ body {
 .ds-card-back { display: block; margin: 16px auto 0; padding: 7px 14px; font-size: 12px; cursor: pointer;
   border-radius: 8px; border: 1px solid rgba(99,102,241,.35); background: rgba(99,102,241,.12); color: #d7d7f0; }
 @media (prefers-reduced-motion: reduce) { .ds-card-face { animation: none !important; } }
+
+/* === v40.8.7 辩论室页面优化（只增不删，ds- 命名空间隔离）=== */
+.ds-zone-hint {
+  font-size: 11.5px; line-height: 1.6; padding: 6px 12px; margin-bottom: 2px;
+  color: var(--color-text-secondary); border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(90deg, rgba(99,102,241,.06), transparent 70%);
+}
+
+/* 空态开场准备区：装饰层不拦截交互 */
+.ds-empty-stage { position: relative; }
+.ds-empty-backdrop {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 42%, rgba(99,102,241,.10), transparent 58%);
+}
+.ds-empty-shell { position: relative; z-index: 1; width: 100%; }
+.ds-empty-guide {
+  max-width: 620px; margin: 20px auto 0; padding: 14px 16px; text-align: left;
+  border: 1px solid rgba(99,102,241,.28); border-radius: 14px;
+  background: linear-gradient(160deg, rgba(30,27,60,.5), rgba(14,16,30,.35));
+  box-shadow: 0 8px 30px rgba(0,0,0,.2);
+}
+.ds-empty-guide-title { font-size: 12px; font-weight: 700; color: var(--color-accent, #818cf8); margin-bottom: 10px; }
+.ds-empty-guide-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ds-empty-guide-card {
+  padding: 10px; border-radius: 9px; font-size: 11px; line-height: 1.55;
+  background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07);
+  display: flex; flex-direction: column; gap: 3px; color: var(--color-text-secondary);
+}
+.ds-empty-guide-card b { color: var(--color-text); font-size: 11.5px; }
+.ds-empty-guide-step { font-family: var(--fui-mono, monospace); font-size: 10px; color: var(--color-accent, #818cf8); }
+.ds-empty-guide-foot { margin-top: 10px; font-size: 10.5px; color: var(--color-text-tertiary); line-height: 1.5; }
+@media (max-width: 720px) { .ds-empty-guide-grid { grid-template-columns: 1fr; } }
+
+/* AI 状态条：只读展示 */
+.ds-ai-bar {
+  display: flex; align-items: center; gap: 8px; padding: 5px 16px;
+  font-size: 10.5px; color: var(--color-text-secondary);
+  border-bottom: 1px solid var(--color-border);
+  background: linear-gradient(90deg, rgba(99,102,241,.07), transparent 60%);
+}
+.ds-ai-bar-dot { width: 6px; height: 6px; border-radius: 50%; background: #6ede9f; box-shadow: 0 0 8px #6ede9f; flex-shrink: 0; }
+.ds-ai-bar-dot--busy { background: var(--color-accent, #818cf8); box-shadow: 0 0 8px var(--color-accent, #818cf8); animation: glowPulse 1.4s ease-in-out infinite; }
+.ds-ai-bar-label { font-weight: 600; }
+.ds-ai-bar-sep { opacity: .4; }
+.ds-ai-bar-mode { opacity: .85; }
+.ds-ai-bar-round { margin-left: auto; font-family: var(--fui-mono, monospace); opacity: .7; }
+.ds-mode-clarify { font-size: 10px; padding: 2px 7px; border-radius: 5px; background: rgba(99,102,241,.12); color: var(--color-accent, #818cf8); }
+@media (prefers-reduced-motion: reduce) { .ds-ai-bar-dot--busy { animation: none; } }
